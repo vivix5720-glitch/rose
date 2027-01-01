@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>bloom.py</title>
+  <script src="https://telegram.org"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: #050507;
+      color: #fff;
+      font-family: 'Courier New', Courier, monospace;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      height: 100vh;
+      padding: 16px;
+    }
+    .top-bar {
+      z-index: 10;
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+    input {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 77, 136, 0.4);
+      color: #ff85b3;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+      text-align: center;
+    }
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+    .code-card {
+      position: relative;
+      z-index: 10;
+      width: 100%;
+      max-width: 420px;
+      background: rgba(22, 22, 28, 0.88);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+    }
+    .window-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: #8e8e93;
+    }
+    .dots { display: flex; gap: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; }
+    .red { background: #ff5f56; }
+    .yellow { background: #ffbd2e; }
+    .green { background: #27c93f; }
+    pre {
+      font-size: 11px;
+      line-height: 1.55;
+      color: #d4d4d4;
+      overflow-x: auto;
+    }
+    .kw { color: #c586c0; }
+    .fn { color: #dcdcaa; }
+    .num { color: #b5cea8; }
+  </style>
+</head>
+<body>
+
+  <div class="top-bar">
+    <input type="text" id="textInput" value="для тебя Зулик" placeholder="Введи текст...">
+  </div>
+
+  <canvas id="canvas"></canvas>
+
+  <div class="code-card">
+    <div class="window-header">
+      <div class="dots">
+        <div class="dot red"></div>
+        <div class="dot yellow"></div>
+        <div class="dot green"></div>
+        <span style="margin-left: 6px;">bloom.py — main()</span>
+      </div>
+      <span>✕</span>
+    </div>
+    <pre><code>phi = <span class="num">2</span> * math.pi * i / k + layer * <span class="num">0.07</span>
+tilt = <span class="fn">mix</span>(<span class="num">0.06</span>, <span class="num">0.30</span> + layer * <span class="num">0.21</span>, <span class="fn">ease</span>(bloom))
+a = tilt + <span class="fn">curl</span>(layer, bloom) * u * u
+width = length * math.<span class="fn">sin</span>(math.pi * u) ** <span class="num">0.75</span>
+<span class="kw">return</span> <span class="fn">rotate</span>(phi, <span class="fn">along</span>(u * length, a), v * width)</code></pre>
+  </div>
+
+  <script>
+    if (window.Telegram && window.Telegram.WebApp) {
+      window.Telegram.WebApp.expand();
+    }
+
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const input = document.getElementById('textInput');
+
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('text')) {
+      input.value = urlParams.get('text');
+    }
+
+    let width, height;
+    function resize() {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    let time = 0;
+    function draw() {
+      ctx.fillStyle = 'rgba(5, 5, 7, 0.25)';
+      ctx.fillRect(0, 0, width, height);
+
+      const phrase = (input.value.trim() || 'для тебя Зулик') + '•';
+      const cx = width / 2;
+      const cy = height * 0.41;
+      const maxR = Math.min(width, height) * 0.36;
+
+      ctx.font = 'bold 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const bloom = Math.min(1, time * 0.4);
+      const layers = 14;
+      let charIndex = 0;
+
+      for (let l = 1; l <= layers; l++) {
+        const normL = l / layers;
+        const rBase = maxR * Math.pow(normL, 0.85) * bloom;
+        const petals = 5 + (l % 3);
+        const points = Math.floor(18 + l * 10);
+
+        for (let p = 0; p < points; p++) {
+          const theta = (p / points) * Math.PI * 2 + l * 0.45 + Math.sin(time * 0.8 + l) * 0.08;
+          const petalWave = Math.sin(petals * theta + l * 1.2) * (maxR * 0.08 * normL);
+          const r = rBase + petalWave;
+
+          const x = cx + Math.cos(theta) * r;
+          const y = cy + Math.sin(theta) * r * 0.92;
+
+          const ch = phrase[charIndex % phrase.length];
+          charIndex++;
+
+          const lightness = 25 + normL * 40 + Math.sin(theta * 2 + time * 2) * 10;
+          ctx.fillStyle = `hsl(338, 90%, ${lightness}%)`;
+          ctx.fillText(ch, x, y);
+        }
+      }
+
+      time += 0.016;
+      requestAnimationFrame(draw);
+    }
+
+    draw();
+  </script>
+</body>
+</html>
